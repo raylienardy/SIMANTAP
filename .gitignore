@@ -1,0 +1,10 @@
+# Environment files with credentials must never be committed
+.env
+
+# Allow the template to be committed
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
