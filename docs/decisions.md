@@ -24,8 +24,44 @@
 - **Decision**: Scripted `mysqldump` using container environment variables for credentials, with output directed to the host.
 - **Consequence**: Backup mechanism avoids hardcoding credentials in scripts, but this does not constitute production-grade secret management; Docker container environment variables remain accessible to any process with Docker runtime privileges, and dedicated secret stores (e.g., Swarm/Kubernetes secrets) should be evaluated before production deployment.
 
-## ADR 005: Decoupled Nginx + PHP-FPM (Proposed)
-- **Status**: Proposed.
-- **Context**: Dosen feedback on service separation.
-- **Decision**: Plan to migrate to Nginx (web server) + PHP-FPM (application) for clear separation of concerns.
-- **Consequence**: Increases operational complexity (two services instead of one) while improving management flexibility.
+## ADR 005: Decoupled Services (Nginx + PHP-FPM)
+- **Status**: Accepted.
+- **Context**: Decouple web server from PHP runtime for better resource allocation, security, and independent scaling.
+- **Decision**: 
+  - Use `nginx:alpine` as web server.
+  - Use `php:8.2-fpm` as PHP runtime.
+  - Mount application code `./app` as read-only to both containers.
+- **Consequence**: Added complexity in inter-container communication (FastCGI:9000); requires shared network `simantap-net`. Improved security by using `try_files $uri =404` and denying sensitive file access at the Nginx level.
+
+## ADR 006: Healthcheck Implementation for Decoupled Stack
+- **Status**: Accepted.
+- **Context**: Each service needs to be health-checked independently.
+- **Decision**: 
+  - **MySQL**: `mysqladmin ping` (unchanged).
+  - **Nginx**: HTTP local check to `/nginx-health`.
+  - **PHP-FPM**: Custom FastCGI probe (`probe.php`) that executes real PHP script via port 9000.
+- **Consequence**: Health checks prove the functionality of the entire chain (Nginx can answer HTTP, FPM can execute PHP).
+- **Operational Finding (Verified in Fase 3)**: `unhealthy` status is observational only. It does not trigger automatic Docker Compose restart of a stopped/running container. No HA claim can be made solely from `HEALTHCHECK` + `restart: unless-stopped`.
+- **Restart Policy Clarification (Verified in Fase 3 Follow-up)**: `restart: unless-stopped` **DOES restart** a container when its main process crashes internally (e.g., `kill 1` inside the container; observed `RestartCount` 0 -> 2). It **DOES NOT restart** after an explicit `docker stop` or `docker kill`, because those are treated as intentional manual stops by the Docker daemon. The earlier `docker kill` result (`RestartCount=0`) was therefore **not valid evidence** of a failed restart policy.
+
+## ADR 009: Deny Direct HTTP Access to Internal Source Directories
+- **Status**: Accepted.
+- **Context**: Audit found `/config/database.php`, `/controllers/*.php`, `/models/*.php` accessible via HTTP (HTTP 200, executed by PHP-FPM, no source leak but not required).
+- **Decision**: Add `location ^~ /config/`, `/controllers/`, `/models/`, `/views/` blocks with `deny all` in Nginx. `^~` prefix takes precedence over the `\.php$` regex so internal PHP files are never routed to FPM via HTTP.
+- **Consequence**: Direct HTTP access to internal directories now returns HTTP 403. PHP `include`/`require` still work because they are filesystem operations inside PHP-FPM, unaffected by Nginx HTTP rules. Public endpoints (`/index.php`, `/health.php`, `/smoke_test.php`) remain functional. No application source code was modified.
+
+## ADR 007: Resource Constraints and Worker Limits (Estimate)
+- **Status**: Accepted.
+- **Context**: Prevent resource exhaustion for each decoupled service.
+- **Decision**: 
+  - **Nginx**: 0.25 CPU / 64M RAM.
+  - **PHP-FPM**: 0.50 CPU / 384M RAM.
+  - **MySQL**: 1.00 CPU / 1024M RAM.
+  - **FPM Workers**: Set `pm.max_children = 3` with `memory_limit = 64M` to fit within 384M limit (arithmetic estimate: 3x64M + master overhead = ~210M < 384M).
+- **Consequence**: Conservative limits until full-load testing can be performed. Light-load validation (180 requests) showed memory usage far below limits with no OOM.
+
+## ADR 008: Read-Only Application Mount
+- **Status**: Accepted.
+- **Context**: Application structure audit showed no writes to the application directory.
+- **Decision**: Mount `./app` with `:ro` flag.
+- **Consequence**: Improved security; file changes on host are reflected in real-time, but container cannot modify the application source.

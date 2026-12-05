@@ -15,7 +15,11 @@
 
 ## Stage 3: Nginx + PHP-FPM
 - **Goal**: Separate Apache monolithic container into Nginx and PHP-FPM containers.
-- **Status**: **PLANNED**
+- **Status**: **COMPLETED — Fase 1, Fase 2 & Fase 3 PENUH**.
+- **Notes**: 
+  - Fase 1: PHP-FPM image `simantap-php-fpm` built with custom FastCGI healthcheck probe (`php-fpm-health`).
+  - Fase 2: Nginx + PHP-FPM integrated in Docker Compose. All integration tests (T1–T16) passed. Apache rollback verified.
+  - Fase 3: Validasi lengkap integrasi Nginx + PHP-FPM + MySQL. Audit keamanan, resource limits, load testing, healthcheck recovery, network isolation, dan persistence (tanpa `down -v`) sukses 100%.
 
 ## Stage 4: Prometheus + Grafana
 - **Goal**: Implement Prometheus + Grafana with cAdvisor, Node Exporter, and MySQL Exporter.

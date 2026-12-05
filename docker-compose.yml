@@ -1,13 +1,46 @@
 services:
-  web:
+  nginx:
     build:
-      context: ./docker/php
+      context: ./docker/nginx
       dockerfile: Dockerfile
-    container_name: simantap-web
+    container_name: simantap-nginx
     ports:
       - "8080:80"
     volumes:
-      - ./app:/var/www/html
+      - ./app:/var/www/html:ro
+    depends_on:
+      php-fpm:
+        condition: service_healthy
+    networks:
+      - simantap-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 64M
+        reservations:
+          cpus: '0.05'
+          memory: 16M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  php-fpm:
+    build:
+      context: ./docker/php-fpm
+      dockerfile: Dockerfile
+    container_name: simantap-php-fpm
+    volumes:
+      - ./app:/var/www/html:ro
     environment:
       DB_HOST: db
       DB_NAME: ${MYSQL_DATABASE:-simantap_db}
@@ -23,10 +56,10 @@ services:
       resources:
         limits:
           cpus: '0.50'
-          memory: 512M
+          memory: 384M
         reservations:
           cpus: '0.10'
-          memory: 128M
+          memory: 64M
     logging:
       driver: "json-file"
       options:
@@ -36,8 +69,6 @@ services:
   db:
     image: mysql:8.0
     container_name: simantap-db
-    # Port 3306 is intentionally NOT exposed to the host.
-    # The database is only reachable by the web service on the internal network.
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-simantap_db}
@@ -69,9 +100,165 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: simantap-prometheus
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=2GB'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+        reservations:
+          cpus: '0.05'
+          memory: 64M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: simantap-grafana
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?GRAFANA_PASSWORD must be set}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: '0.20'
+          memory: 128M
+        reservations:
+          cpus: '0.02'
+          memory: 32M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.0
+    container_name: simantap-node-exporter
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    command:
+      - '--path.rootfs=/host'
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.disable-defaults'
+      - '--collector.cpu'
+      - '--collector.meminfo'
+      - '--collector.diskstats'
+      - '--collector.filesystem'
+      - '--collector.loadavg'
+      - '--collector.netdev'
+      - '--collector.uname'
+    volumes:
+      - /:/host:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    deploy:
+      resources:
+        limits:
+          cpus: '0.10'
+          memory: 32M
+        reservations:
+          cpus: '0.01'
+          memory: 16M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:ddc2d54-ddc2d54b368b1b68df8c40a675281480403bd5f1
+    container_name: simantap-cadvisor
+    restart: unless-stopped
+    networks:
+      - monitoring-net
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    deploy:
+      resources:
+        limits:
+          cpus: '0.30'
+          memory: 128M
+        reservations:
+          cpus: '0.05'
+          memory: 32M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mysql-exporter:
+    image: prom/mysqld-exporter:v0.15.1
+    container_name: simantap-mysql-exporter
+    restart: unless-stopped
+    networks:
+      - simantap-net
+      - monitoring-net
+    command:
+      - '--config.my-cnf=/etc/mysql-exporter/my.cnf'
+      - '--mysqld.address=db:3306'
+      - '--web.listen-address=:9104'
+    volumes:
+      - ./docker/mysql-exporter/my.cnf:/etc/mysql-exporter/my.cnf:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.10'
+          memory: 32M
+        reservations:
+          cpus: '0.01'
+          memory: 16M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   mysql_data:
+  prometheus_data:
+  grafana_data:
 
 networks:
   simantap-net:
+    driver: bridge
+  monitoring-net:
     driver: bridge

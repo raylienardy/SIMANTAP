@@ -73,3 +73,8 @@ docker compose down -v
 Berkas `database/init.sql` dijalankan **hanya saat volume database pertama kali diinisialisasi** (container MySQL start pertama kali tanpa volume `mysql_data`). Perubahan pada `init.sql` setelah volume terbentuk tidak akan dieksekusi ulang; untuk menerapkannya, jalankan `docker compose down -v` lalu `docker compose up -d` (data akan hilang).
 
 Tidak ada akun admin atau password bawaan yang dibuat oleh script init.
+
+## Keamanan Endpoint Testing
+Endpoint `app/smoke_test.php` digunakan untuk pengujian konektivitas database internal selama fase pengembangan.
+- **Risiko**: Endpoint ini tidak memerlukan autentikasi dan dapat mengungkapkan metadata database (tabel, struktur koneksi).
+- **Rekomendasi**: Sebelum deployment ke lingkungan produksi, endpoint ini **wajib dihapus**, dibatasi aksesnya melalui Nginx, atau dinonaktifkan sepenuhnya.

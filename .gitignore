@@ -4,6 +4,9 @@
 # Allow the template to be committed
 !.env.example
 
+# Credential file for MySQL exporter (bind-mounted; berisi password — jangan pernah di-commit)
+docker/mysql-exporter/my.cnf
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
