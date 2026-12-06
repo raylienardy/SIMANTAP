@@ -12,7 +12,7 @@ docker compose ps
 docker inspect --format='{{json .State.Health.Status}}' simantap-db
 
 # Endpoint kesehatan HTTP (gunakan curl.exe, bukan alias curl PowerShell)
-curl.exe -i http://localhost:8080/health.php
+curl.exe -i http://localhost:18080/health.php
 ```
 
 Harapan: `simantap-db` = `healthy`, `simantap-web` = `Up`, endpoint mengembalikan `200 OK`.
@@ -53,7 +53,7 @@ Harapan: `SUCCESS: PDO Connection established.` dan daftar 6 tabel.
 
 | Gejala | Pemeriksaan | Tindakan |
 | :--- | :--- | :--- |
-| Web tidak bisa diakses di :8080 | `docker compose ps` | Pastikan `simantap-web` berstatus `Up`; cek konflik port di host. |
+| Web tidak bisa diakses di :18080 | `docker compose ps` | Pastikan `simantap-nginx` berstatus `Up`; cek konflik port di host. |
 | `db` berstatus `unhealthy` | `docker compose logs db` | Cek log MySQL; pastikan `.env` berisi kredensial yang konsisten. |
 | PDO gagal konek | Jalankan smoke test §4 | Pastikan `DB_HOST=db` dan container berada di network `simantap-net`. |
 | Container `exited` | `docker inspect simantap-db --format='{{.State.ExitCode}}'` | Lihat §6 restart manual. |

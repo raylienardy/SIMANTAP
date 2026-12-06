@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: simantap-nginx
     ports:
-      - "8080:80"
+      - "18080:80"
     volumes:
       - ./app:/var/www/html:ro
     depends_on:
@@ -136,7 +136,7 @@ services:
     networks:
       - monitoring-net
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:13000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?GRAFANA_PASSWORD must be set}

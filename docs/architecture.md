@@ -6,7 +6,7 @@ Currently, the application uses decoupled services: Nginx as web server, PHP-FPM
 ### Component Diagram
 ```mermaid
 graph TD
-    User([User]) -- HTTP:8080 --> Nginx[simantap-nginx: Nginx]
+    User([User]) -- HTTP:18080 --> Nginx[simantap-nginx: Nginx]
     Nginx -- FastCGI:9000 --> PHP[simantap-php-fpm: PHP-FPM 8.2]
     PHP -- Internal TCP:3306 --> DB[(simantap-db: MySQL 8.0)]
     
@@ -66,7 +66,7 @@ Jika migrasi ke Nginx + PHP-FPM gagal atau bermasalah:
    ```bash
    docker compose -f docker-compose.baseline.yml up -d web
    ```
-3. Verifikasi: `docker compose ps` harus menampilkan `simantap-web` Up dengan `0.0.0.0:8080->80/tcp`.
+3. Verifikasi: `docker compose ps` harus menampilkan `simantap-nginx` Up dengan `0.0.0.0:18080->80/tcp`.
 4. Volume `mysql_data` tidak akan terhapus karena tidak ada `docker compose down -v`.
 
 ---

@@ -1,0 +1,7 @@
+# Jangan sertakan secret atau data saat build context image
+.env
+.env.*
+*.log
+database/
+README.md
+docker-compose.yml

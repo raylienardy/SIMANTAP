@@ -15,15 +15,15 @@ Status klasifikasi pengujian:
 
 | Komponen Cloud | Target Pengujian | Perintah / Alat | Status | Bukti Faktual / Keterangan |
 | :--- | :--- | :--- | :---: | :--- |
-| **Security Audit** | Akses file sensitif (.env, .git, .htaccess, backup) | `curl.exe -i http://localhost:8080/...` | **PASSED** | `/.env`, `/.git/config`, `/.htaccess`, `/dump.sql` semuanya mengembalikan `HTTP 403 Forbidden`. |
-| **Security Audit** | Source Code PHP Exposure | `curl.exe -i http://localhost:8080/config/database.php` | **PASSED** | PHP dieksekusi dengan benar (HTTP 200), memberikan output kosong (hanya deklarasi class/tanpa echo), source code tidak disajikan sebagai plaintext. |
-| **Security Audit** | Case-Insensitive Extension Match | `curl.exe http://localhost:8080/health.PHP` | **PASSED** | `/health.php`, `/HEALTH.PHP`, `/health.PhP` semuanya dieksekusi oleh PHP-FPM dengan `HTTP 200`. |
+| **Security Audit** | Akses file sensitif (.env, .git, .htaccess, backup) | `curl.exe -i http://localhost:18080/...` | **PASSED** | `/.env`, `/.git/config`, `/.htaccess`, `/dump.sql` semuanya mengembalikan `HTTP 403 Forbidden`. |
+| **Security Audit** | Source Code PHP Exposure | `curl.exe -i http://localhost:18080/config/database.php` | **PASSED** | PHP dieksekusi dengan benar (HTTP 200), memberikan output kosong (hanya deklarasi class/tanpa echo), source code tidak disajikan sebagai plaintext. |
+| **Security Audit** | Case-Insensitive Extension Match | `curl.exe http://localhost:18080/health.PHP` | **PASSED** | `/health.php`, `/HEALTH.PHP`, `/health.PhP` semuanya dieksekusi oleh PHP-FPM dengan `HTTP 200`. |
 | **Resource Mgmt** | Verifikasi Limit via `docker inspect` | `docker inspect --format='{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}'` | **PASSED** | Nginx: 64MB/0.25 CPU. FPM: 384MB/0.5 CPU. DB: 1024MB/1.0 CPU. Terpasang persis di `HostConfig`. |
 | **Resource Mgmt** | Pengukuran `docker stats` saat Idle & Load | `docker stats --no-stream` | **PASSED** | Nginx idle 16.6MB/load 17.5MB. FPM idle 16.5MB/load 16.3MB. DB idle 372MB/load 372MB. OOMKilled=false. |
 | **Load Test** | Beban Ringan (10, 50, 120 request) | `1..120 \| ForEach { curl ... }` | **PASSED** | 180 request sukses diterima dengan HTTP 200, 0 request gagal. Tidak ada restart atau OOM pada ketiga container. |
 | **Healthcheck** | Healthcheck & Recovery Behavior (FPM mati -> pulih) | `docker stop/start simantap-php-fpm` | **PASSED** | Berhasil. FPM mati: `unhealthy`. FPM dinyalakan: `healthy`. **Note**: `unhealthy` status TIDAK memicu auto-restart Compose. |
-| **Isolasi** | Konektivitas Internal (Nginx -> FPM -> MySQL) | `docker exec ... curl/nslookup`, `smoke_test.php` | **PASSED** | Nginx resolve `php-fpm:9000` OK. FPM sukses koneksi PDO ke `db:3306` dengan 6 tabel terdeteksi. |
-| **Isolasi** | Port Binding & Publikasi Host | `Get-NetTCPConnection`, `docker port` | **PASSED** | Port 3306 & 9000 tidak terdengar di host. Port 8080 (HTTP) hanya satu-satunya layanan yang dipublikasikan. |
+| **Isolasi** | Konektivitas Internal (Nginx -> FPM -> MySQL) | `docker exec ... php /var/www/html/smoke_test.php` (CLI internal) | **PASSED** | Nginx resolve `php-fpm:9000` OK. FPM sukses koneksi PDO ke `db:3306` (CLI internal). HTTP `smoke_test.php` kini terblokir 403. |
+| **Isolasi** | Port Binding & Publikasi Host | `Get-NetTCPConnection`, `docker port` | **PASSED** | Port 3306 & 9000 tidak terdengar di host. Port 18080 (HTTP Nginx host) adalah port aplikasi yang dipublikasikan. |
 | **Persistence** | Volume & Data Integrity (tanpa `down -v`) | `docker volume ls`, `SELECT COUNT(*)` | **PASSED** | Named volume `simantap_mysql_data` utuh. 6 tabel & data uji selamat melalui seluruh pengujian. |
 
 ---
@@ -38,7 +38,7 @@ Status klasifikasi pengujian:
 *   **Perintah**:
     ```powershell
     foreach ($p in @('/.env', '/.git/config', '/.htaccess', '/index.php.bak', '/dump.sql', '/config/database.php', '/controllers/AlatController.php')) {
-      $code = curl.exe -s -o NUL -w "%{http_code}" "http://localhost:8080$p"
+      $code = curl.exe -s -o NUL -w "%{http_code}" "http://localhost:18080$p"
       Write-Output "$p -> HTTP $code"
     }
     ```
@@ -69,14 +69,11 @@ Status klasifikasi pengujian:
 ### C. Uji Beban Ringan
 *   **Perintah**:
     ```powershell
-    1..120 | ForEach-Object { curl.exe -s -o NUL -w "%{http_code}" "http://localhost:8080/smoke_test.php" }
+    1..120 | ForEach-Object { curl.exe -s -o NUL -w "%{http_code}" "http://localhost:18080/nginx-health" }
     ```
 *   **Hasil Aktual**:
-    *   Total request: 180 (kombinasi dari 10, 50, 120 request bertahap).
-    *   HTTP Status: Semua request mengembalikan `200 OK`.
-    *   Request gagal: `0` (nol gagal).
-    *   Dampak Resource: Kenaikan penggunaan memory minim (kurang dari 1 MB).
-    *   Tidak ada restart container ataupun OOMKilled yang terdeteksi.
+    *   **Catatan historis**: Uji beban sebelumnya (180 request) dijalankan ke `smoke_test.php` (sebelum hardening HTTP). Setelah BUILD 1.1, `/smoke_test.php` diblokir (HTTP 403), sehingga endpoint tersebut tidak lagi valid sebagai target load testing publik.
+    *   Perintah di atas kini menargetkan `/nginx-health` (endpoint publik Nginx) sebagai pengganti yang sesuai. Jalankan ulang perintah ini untuk memperoleh hasil beban terhadap endpoint publik yang benar (tidak diklaim sebagai hasil aktual di sini).
 
 ### D. Healthcheck & Pemulihan (Recovery)
 *   **Perintah**:
@@ -140,7 +137,7 @@ Status klasifikasi pengujian:
 - `app/models/User.php` → Internal (class definition)
 - `app/views/*` → Internal (template files, tidak ada endpoint HTTP)
 - `app/health.php` → **Public endpoint** (healthcheck)
-- `app/smoke_test.php` → **Public endpoint** (testing)
+- `app/smoke_test.php` → **Debug endpoint** (HTTP diblokir 403; akses via CLI)
 - `app/index.php` → **Public endpoint** (router)
 
 **Perubahan Nginx**: Menambahkan prefix location blocks untuk menolak akses HTTP langsung ke direktori internal.
@@ -186,14 +183,14 @@ Status klasifikasi pengujian:
 | Directory /models/ | `/models/` | 200 | **403** | ✅ **PASS** |
 | Directory /views/ | `/views/` | 200 | **403** | ✅ **PASS** |
 | **Healthcheck** | `/health.php` | 200 | **200** | ✅ **PASS** |
-| **Smoke Test** | `/smoke_test.php` | 200 | **200** | ✅ **PASS** |
+| **Smoke Test** | `/smoke_test.php` | 200 | **403** | ✅ **PASS** (dibatasi via Nginx `deny all`) |
 | **Index** | `/index.php` | 200 | **200** | ✅ **PASS** |
 | **Nginx Health** | `/nginx-health` | 200 | **200** | ✅ **PASS** |
 | **Sensitive .env** | `/.env` | 403 | **403** | ✅ **PASS** |
 | **Sensitive .git** | `/.git/config` | 403 | **403** | ✅ **PASS** |
 | **Sensitive .htaccess** | `/.htaccess` | 403 | **403** | ✅ **PASS** |
 | **Sensitive .sql** | `/dump.sql` | 403 | **403** | ✅ **PASS** |
-| **PHP Execution** | `/smoke_test.php` | Body kosong/berhasil | Body: `SUCCESS...` | ✅ **PASS** |
+| **PHP Execution / CLI** | `docker exec ... smoke_test.php` | Gagal via HTTP / Sukses via CLI | HTTP 403 / CLI sukses | ✅ **PASS** |
 
 ### E. Komunikasi & Isolasi Jaringan
 *   **Perintah**:

@@ -35,7 +35,7 @@ docker compose up -d --build
 Aplikasi dapat diakses melalui:
 
 ```
-http://localhost:8080
+http://localhost:18080
 ```
 
 ## Memeriksa Status Container

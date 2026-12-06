@@ -101,7 +101,7 @@ netstat -tuln | grep 3306
 
 ### B. Endpoint Kesehatan HTTP
 ```bash
-curl -i http://localhost:8080/health.php
+curl -i http://localhost:18080/health.php
 # Expected: HTTP/1.1 200 OK, body: OK
 ```
 
