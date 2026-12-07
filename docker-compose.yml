@@ -46,6 +46,7 @@ services:
       DB_NAME: ${MYSQL_DATABASE:-simantap_db}
       DB_USER: ${MYSQL_USER:-app_user}
       DB_PASS: ${MYSQL_PASSWORD:-}
+      APP_SECURE_COOKIE: ${APP_SECURE_COOKIE:-false}
     depends_on:
       db:
         condition: service_healthy

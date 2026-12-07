@@ -1,5 +1,18 @@
 <?php
+// Session Security Hardening
+ini_set('session.use_strict_mode', '1');
+ini_set('session.cookie_httponly', '1');
+ini_set('session.cookie_samesite', 'Lax');
+
+$secureCookie = getenv('APP_SECURE_COOKIE');
+if ($secureCookie === 'true') {
+    ini_set('session.cookie_secure', '1');
+} elseif ($secureCookie === 'false') {
+    ini_set('session.cookie_secure', '0');
+}
+
 session_start();
+
 if (!isset($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }

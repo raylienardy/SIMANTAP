@@ -108,7 +108,10 @@ $currentNav = $currentNav ?? '';
             <a href="index.php?page=pengembalian" class="<?php echo $currentNav === 'pengembalian' ? 'active' : ''; ?>">Riwayat Pengembalian</a>
             <div class="nav-user">
                 <span>Halo, <strong><?php echo htmlspecialchars($_SESSION['nama_lengkap'] ?? 'Petugas'); ?></strong></span>
-                <a href="index.php?page=logout">Keluar</a>
+                <form action="index.php?page=logout" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                    <button type="submit" style="background: transparent; border: none; color: #fca5a5; cursor: pointer; padding: 0.3rem 0.6rem; border-radius: 4px; font-weight: 500; font-size: 0.9rem;">Keluar</button>
+                </form>
             </div>
         </div>
     </nav>

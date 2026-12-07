@@ -140,3 +140,16 @@ CREATE TABLE `detail_pengembalian` (
   CONSTRAINT `chk_dpn_rusak` CHECK (`jumlah_kondisi_rusak` >= 0),
   CONSTRAINT `chk_dpn_jumlah` CHECK (`jumlah_kondisi_baik` + `jumlah_kondisi_rusak` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 7. login_attempts (track failed logins for rate limiting)
+-- ---------------------------------------------------------------------
+CREATE TABLE `login_attempts` (
+  `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username`     VARCHAR(50)  NOT NULL,
+  `ip_address`   VARCHAR(45)  NOT NULL COMMENT 'Supports IPv4 and IPv6',
+  `attempted_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_login_user` (`username`, `attempted_at`),
+  KEY `idx_login_ip`   (`ip_address`, `attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -60,8 +60,14 @@
   - **FPM Workers**: Set `pm.max_children = 3` with `memory_limit = 64M` to fit within 384M limit (arithmetic estimate: 3x64M + master overhead = ~210M < 384M).
 - **Consequence**: Conservative limits until full-load testing can be performed. Light-load validation (180 requests) showed memory usage far below limits with no OOM.
 
-## ADR 008: Read-Only Application Mount
+## ADR 010: Authentication & Session Hardening
 - **Status**: Accepted.
-- **Context**: Application structure audit showed no writes to the application directory.
-- **Decision**: Mount `./app` with `:ro` flag.
-- **Consequence**: Improved security; file changes on host are reflected in real-time, but container cannot modify the application source.
+- **Context**: Audit found session configuration missing (no `cookie_secure`, `cookie_httponly`, `samesite`, `use_strict_mode`), logout via GET, no CSRF on login/logout, no idle timeout, no rate limiting, no protection against brute-force.
+- **Decision**:
+  - Harden session before `session_start()`: `use_strict_mode`, `cookie_httponly`, `cookie_samesite=Lax`, `cookie_secure` via `APP_SECURE_COOKIE` env var.
+  - CSRF protection on login POST and logout POST.
+  - Idle timeout 30 minutes with `last_activity` tracking.
+  - Rate limiting via MySQL table `login_attempts`: 5 failed per username, 20 per IP per 15 minutes.
+  - Generic error messages for all auth failures.
+  - `APP_SECURE_COOKIE=false` for HTTP dev, `true` for HTTPS prod.
+- **Consequence**: Login/logout flows require POST + CSRF. Session cookie attributes configurable per environment. Rate limiting persists across sessions (DB-backed). No data loss; existing accounts remain intact.
