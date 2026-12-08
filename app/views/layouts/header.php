@@ -101,6 +101,7 @@ $currentNav = $currentNav ?? '';
 <body>
     <nav class="navbar">
         <h1>SIMANTAP</h1>
+        <?php if (isset($_SESSION['user_id'])): ?>
         <div class="nav-links">
             <a href="index.php?page=dashboard" class="<?php echo $currentNav === 'dashboard' ? 'active' : ''; ?>">Dashboard</a>
             <a href="index.php?page=alat" class="<?php echo $currentNav === 'alat' ? 'active' : ''; ?>">Alat Laboratorium</a>
@@ -109,10 +110,11 @@ $currentNav = $currentNav ?? '';
             <div class="nav-user">
                 <span>Halo, <strong><?php echo htmlspecialchars($_SESSION['nama_lengkap'] ?? 'Petugas'); ?></strong></span>
                 <form action="index.php?page=logout" method="POST" style="display: inline;">
-                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token'] ?? ''; ?>">
                     <button type="submit" style="background: transparent; border: none; color: #fca5a5; cursor: pointer; padding: 0.3rem 0.6rem; border-radius: 4px; font-weight: 500; font-size: 0.9rem;">Keluar</button>
                 </form>
             </div>
         </div>
+        <?php endif; ?>
     </nav>
     <main class="container">
