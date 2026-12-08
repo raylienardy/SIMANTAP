@@ -1,5 +1,6 @@
 services:
   nginx:
+    image: raylienardy/simantap-nginx:1.0.1
     build:
       context: ./docker/nginx
       dockerfile: Dockerfile
@@ -35,6 +36,7 @@ services:
         max-file: "3"
 
   php-fpm:
+    image: raylienardy/simantap-php-fpm:1.0.1
     build:
       context: ./docker/php-fpm
       dockerfile: Dockerfile
