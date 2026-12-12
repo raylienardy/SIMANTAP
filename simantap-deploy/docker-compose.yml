@@ -23,7 +23,7 @@ services:
       - simantap-net
 
   php-fpm:
-    image: ${DOCKERHUB_USERNAME:-local}/simantap-php-fpm:${IMAGE_TAG:-v1.0.0}
+    image: ${DOCKERHUB_USERNAME:-local}/simantap-php-fpm:${IMAGE_TAG:-1.0.1}
     restart: unless-stopped
     depends_on:
       db:
@@ -35,9 +35,11 @@ services:
       DB_PASS: ${DB_PASS}
     networks:
       - simantap-net
+    volumes:
+      - ./app:/var/www/html:ro
 
   nginx:
-    image: ${DOCKERHUB_USERNAME:-local}/simantap-nginx:${IMAGE_TAG:-v1.0.0}
+    image: ${DOCKERHUB_USERNAME:-local}/simantap-nginx:${IMAGE_TAG:-1.0.1}
     restart: unless-stopped
     ports:
       - "${APP_PORT:-28080}:80"
@@ -46,6 +48,8 @@ services:
     depends_on:
       php-fpm:
         condition: service_healthy
+    volumes:
+      - ./app:/var/www/html:ro
 
   prometheus:
     image: prom/prometheus:v2.53.0
